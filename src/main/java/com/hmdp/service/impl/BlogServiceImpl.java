@@ -5,6 +5,7 @@ import cn.hutool.core.lang.Tuple;
 import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.hmdp.config.RabbitConfig;
 import com.hmdp.dto.Result;
 import com.hmdp.dto.ScrollResult;
 import com.hmdp.dto.UserDTO;
@@ -18,6 +19,7 @@ import com.hmdp.service.IFollowService;
 import com.hmdp.service.IUserService;
 import com.hmdp.utils.SystemConstants;
 import com.hmdp.utils.UserHolder;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     private IBlogService blogService;
     @Resource
     private IFollowService followService;
+    @Resource
+    private RabbitTemplate rabbitTemplate;
     @Override
     public Result queryBlogById(Long id) {
         // 查询blog
@@ -138,26 +142,45 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         return Result.ok(userDTOS);
     }
 
-    @Override
-    public Result saveBlog(Blog blog) {
-        // 获取登录用户
-        User user = UserHolder.getUser();
-        blog.setUserId(user.getId());
-        // 保存探店博文
-        boolean isSuccess = blogService.save(blog);
-        if(!isSuccess){
-            return Result.fail("新增笔记失败");
-        }
-        List<Follow> follows = followService.query().eq("follow_user_id", user.getId()).list();
-        for (Follow follow : follows) {
-            // 给所有粉丝发送消息
-            String key = "feed:" + follow.getUserId();
-            stringRedisTemplate.opsForZSet().add(key, blog.getId().toString(), System.currentTimeMillis());
-        }
-        // 返回id
-        return Result.ok(blog.getId());
+//    @Override
+//    public Result saveBlog(Blog blog) {
+//        // 获取登录用户
+//        User user = UserHolder.getUser();
+//        blog.setUserId(user.getId());
+//        // 保存探店博文
+//        boolean isSuccess = blogService.save(blog);
+//        if(!isSuccess){
+//            return Result.fail("新增笔记失败");
+//        }
+//        List<Follow> follows = followService.query().eq("follow_user_id", user.getId()).list();
+//        for (Follow follow : follows) {
+//            // 给所有粉丝发送消息
+//            String key = "feed:" + follow.getUserId();
+//            stringRedisTemplate.opsForZSet().add(key, blog.getId().toString(), System.currentTimeMillis());
+//        }
+//        // 返回id
+//        return Result.ok(blog.getId());
+//    }
+@Override
+public Result saveBlog(Blog blog) {
+    // 获取登录用户
+    User user = UserHolder.getUser();
+    blog.setUserId(user.getId());
+    // 保存探店博文
+    boolean isSuccess = blogService.save(blog);
+    if(!isSuccess){
+        return Result.fail("新增笔记失败");
     }
+    // 3. 【重点修改】发送消息通知粉丝
+    Map<String, Object> msg = new HashMap<>();
+    msg.put("blogId", blog.getId());
+    msg.put("authorId", user.getId());
+    msg.put("time", System.currentTimeMillis());
 
+    rabbitTemplate.convertAndSend(RabbitConfig.BLOG_QUEUE, msg);
+    // 返回id
+    return Result.ok(blog.getId());
+}
     @Override
     public Result queryBlogOfFollow(Long max, Integer offset) {
         // 获取当前用户

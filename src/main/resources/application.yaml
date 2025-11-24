@@ -1,6 +1,14 @@
 server:
-  port: 8081
+  port: 9999
 spring:
+  rabbitmq:
+    host: 192.168.150.111  # 你的服务器IP
+    port: 5672             # RabbitMQ 的端口是 5672
+    username: admin        # 对应 Docker 里的 RABBITMQ_DEFAULT_USER
+    password: 123456       # 对应 Docker 里的 RABBITMQ_DEFAULT_PASS
+    listener:
+      simple:
+        acknowledge-mode: auto # 自动确认消息
   application:
     name: hmdp
   datasource:
@@ -9,7 +17,7 @@ spring:
     username: root
     password: 123456
   redis:
-    host: 192.168.10.133
+    host: 192.168.150.111
     port: 6379
     password: 123456
     lettuce:
@@ -25,3 +33,4 @@ mybatis-plus:
 logging:
   level:
     com.hmdp: debug  #dubug
+

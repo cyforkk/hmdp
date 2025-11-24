@@ -13,16 +13,6 @@ local stockKey = 'seckill:stock:' .. voucherId
 local orderKey = 'seckill:order:' .. voucherId
 
 local stock = redis.call('get', stockKey)
--- 正确的检查顺序应该是：
-if not stockKey then
-    return 1  -- stock 不存在
-end
-if stockKey == "" then
-    return 2  -- stock 为空字符串
-end
-if tonumber(stock) <= 0 then
-    return 3  -- stock 小于等于0
-end
 
 -- 3.脚本业务
 -- 3.1.判断库存是否充足 get stockKey

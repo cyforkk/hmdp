@@ -21,19 +21,19 @@ public class RedissonConfig {
     public RedissonClient redissonClient1(){
         // 配置
         Config config = new Config();
-        config.useSingleServer().setAddress("redis://192.168.10.133:6379")
+        config.useSingleServer().setAddress("redis://192.168.150.111:6379")
                 .setPassword("123456");
         // 创建RedissonClient对象
         return Redisson.create(config);
     }
-    @Bean
-    public RedissonClient redissonClient2(){
-        // 配置
-        Config config = new Config();
-        config.useSingleServer().setAddress("redis://192.168.10.134:6379")
-                .setPassword("123456");
-        // 创建RedissonClient对象
-        return Redisson.create(config);
-    }
+//    @Bean
+//    public RedissonClient redissonClient2(){
+//        // 配置
+//        Config config = new Config();
+//        config.useSingleServer().setAddress("redis://192.168.150.110:6379")
+//                .setPassword("123456");
+//        // 创建RedissonClient对象
+//        return Redisson.create(config);
+//    }
 
 }

@@ -172,7 +172,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         // 1. 查询店铺数据
         Shop shop = getById(id);
         // 测试，睡眠越长，越容易出现线程安全问题
-        Thread.sleep(200);
+//        Thread.sleep(200);
         // 2. 封装过期时间
         RedisData redisData = new RedisData();
         redisData.setData(shop);

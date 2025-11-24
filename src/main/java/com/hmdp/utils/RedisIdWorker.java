@@ -36,6 +36,12 @@ public class RedisIdWorker {
         this.stringRedisTemplate = stringRedisTemplate;
     }
 
+    /**
+     * 分布式ID生成器
+     * @param keyPrefix
+     * @return
+     */
+
     public long nextId(String keyPrefix) {
         //  1.生成时间戳
         LocalDateTime now = LocalDateTime.now();
