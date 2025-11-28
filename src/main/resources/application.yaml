@@ -34,3 +34,20 @@ logging:
   level:
     com.hmdp: debug  #dubug
 
+# 阿里百炼大模型配置（使用 LangChain4j）
+ali:
+  dashscope:
+    # API Key（建议使用环境变量）
+    api-key: ${DASH_SCOPE_API_KEY}
+    # 默认使用的模型
+    model-name: qwen-max
+    # 温度参数 (0.0-2.0)，值越大输出越随机
+    temperature: 0.85
+    # Top-P 采样参数 (0.0-1.0)
+    top-p: 0.8
+    # 最大生成 token 数
+    max-tokens: 1500
+    # 请求超时时间���秒）
+    timeout: 60
+    # 是否启用搜索功能
+    enable-search: false

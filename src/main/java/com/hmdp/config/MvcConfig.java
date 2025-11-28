@@ -35,7 +35,8 @@ public class MvcConfig implements WebMvcConfigurer {
                         "/shop-type/**",
                         "/upload/**",
                         "/voucher/**",
-                        "/blog/*"
+                        "/blog/*",
+                        "/ai/**"
                 ).order(1);
         // 默认拦截全部请求
         // 刷新token拦截器
