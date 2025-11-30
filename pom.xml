@@ -106,6 +106,12 @@
             <artifactId>langchain4j-dashscope</artifactId>
             <version>0.35.0</version>
         </dependency>
+        <!-- 如果你需要用 Spring Cache 注解版，加这个 -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+            <version>3.1.8</version> <!-- 版本号可以根据你的 SpringBoot 版本自动管理，或者手动指定 -->
+        </dependency>
     </dependencies>
 
     <build>

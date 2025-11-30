@@ -5,6 +5,8 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.hmdp.config.RabbitConfig;
 import com.hmdp.dto.Result;
 import com.hmdp.entity.Shop;
 import com.hmdp.mapper.ShopMapper;
@@ -13,6 +15,9 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.utils.CacheClient;
 import com.hmdp.utils.RedisData;
 import com.hmdp.utils.SystemConstants;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.geo.Distance;
 import org.springframework.data.geo.GeoResult;
 import org.springframework.data.geo.GeoResults;
@@ -41,6 +46,7 @@ import static com.hmdp.utils.RedisConstants.*;
  * @author 虎哥
  * @since 2021-12-22
  */
+@Slf4j
 @Service
 public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IShopService {
 
@@ -48,6 +54,13 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
     private StringRedisTemplate stringRedisTemplate;
     @Resource
     private CacheClient cacheClient;
+    @Autowired
+    private RabbitTemplate rabbitTemplate;
+    @Autowired
+    private Cache<String, Object> caffeineCache; // 注入一级缓存
+    // 缓存 Key 前缀
+    private static final String CACHE_SHOP_KEY = "cache:shop:";
+
 
     //    private static final ExecutorService CATCH_REBUILD_EXECUTOR = Executors.newFixedThreadPool(10);
 
@@ -61,12 +74,29 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         // Shop shop = queryWithMutex(id);
         //  逻辑过期解决缓存击穿
         // Shop shop = queryWithLogicalExpire(id);
-        Shop shop = cacheClient.queryWithLogicalExpire(
+        String key = CACHE_SHOP_KEY + id;
+
+        // ============================================
+        // 1. 查询一级缓存 (Caffeine)
+        // ============================================
+        Shop shop = (Shop) caffeineCache.getIfPresent(key);
+        if (shop != null) {
+            log.info("命中一级缓存：{}", shop);
+            return Result.ok(shop); // 命中，直接返回 (速度极快，纳秒级)
+        }
+        // ============================================
+        // 2. 查询二级缓存 (Redis)
+        // ============================================
+        shop = cacheClient.queryWithLogicalExpire(
                 CACHE_SHOP_KEY, id, Shop.class, this::getById, 20L, TimeUnit.SECONDS);
 
         if(shop == null){
             return Result.fail("店铺不存在");
         }
+        log.info("命中二级缓存：{}", shop);
+        // 写 Caffeine (这里不需要设置时间，配置类里已经统一设置了10秒)
+        caffeineCache.put(key, shop);
+
         return Result.ok(shop);
     }
 
@@ -222,6 +252,9 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         updateById(shop);
         // 2. 删除redis缓存
         stringRedisTemplate.delete(CACHE_SHOP_KEY + id);
+        // 3. 发送广播消息 (通知所有节点删除一级缓存)
+        // 参数：交换机名称, RoutingKey(广播模式忽略), 消息内容(店铺ID)
+        rabbitTemplate.convertAndSend(RabbitConfig.SHOP_UPDATE_EXCHANGE, "", shop.getId().toString());
         return Result.ok();
     }
 
